@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>おてつだいクエスト！ゲームじかんをためよう</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 丸ゴシック体 M PLUS Rounded 1c -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #FFFBEB; /* やさしいパステルイエロー */
+            background-image: radial-gradient(#FDE68A 2px, transparent 2px);
+            background-size: 24px 24px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ぷにっと押せる立体ボタン風スタイル */
+        .btn-push {
+            transition: all 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-push:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* スタンプが押されるアニメーション */
+        @keyframes stampPop {
+            0% { transform: scale(2.5) rotate(-15deg); opacity: 0; }
+            60% { transform: scale(0.9) rotate(5deg); opacity: 1; }
+            80% { transform: scale(1.05) rotate(-2deg); }
+            100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+        }
+        .animate-stamp {
+            animation: stampPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* キャラクターのふわふわアニメーション */
+        @keyframes floatChar {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: floatChar 3s ease-in-out infinite;
+        }
+
+        /* レベルアップ時のジャンプアニメーション */
+        @keyframes levelUpBounce {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.25) rotate(-5deg); }
+            50% { transform: scale(0.95) rotate(5deg); }
+            75% { transform: scale(1.15) rotate(-3deg); }
+        }
+        .animate-levelup {
+            animation: levelUpBounce 0.8s ease-in-out;
+        }
+
+        /* ルビ（ふりがな）の調整 */
+        ruby rt {
+            font-size: 0.55em;
+            font-weight: 700;
+            color: #64748B;
+        }
+
+        /* 紙吹雪用キャンバス */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen pb-12">
+
+    <!-- 紙吹雪エフェクト用キャンバス -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-400 text-white shadow-md rounded-b-3xl px-4 py-3 mb-4">
+        <div class="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">👑</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-wide drop-shadow">
+                    おてつだいクエスト
+                </h1>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <!-- 日付表示 -->
+                <div id="date-display" class="bg-white/25 backdrop-blur-sm px-3 py-1 rounded-full text-xs sm:text-sm font-bold">
+                    2026年12月14日
+                </div>
+                <!-- ミュート切り替えボタン -->
+                <button id="mute-btn" onclick="toggleMute()" class="bg-white/25 hover:bg-white/40 p-2 rounded-full transition" title="おとのオン/オフ">
+                    <span id="mute-icon" class="text-lg">🔊</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- タブ切り替えナビゲーション -->
+    <nav class="max-w-2xl mx-auto px-4 mb-5">
+        <div class="bg-white/90 backdrop-blur-xs p-1.5 rounded-2xl shadow-md border-2 border-amber-200 grid grid-cols-2 gap-2">
+            <button id="tab-home" onclick="switchTab('home')" class="py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all bg-amber-400 text-white shadow">
+                <span>🏠</span>
+                <span>きょうの クエスト</span>
+            </button>
+            <button id="tab-calendar" onclick="switchTab('calendar')" class="py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-amber-50">
+                <span>📅</span>
+                <span>カレンダー（きろく）</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- メインコンテンツ（きょうのクエスト） -->
+    <main id="view-home" class="max-w-2xl mx-auto px-4 space-y-6">
+
+        <!-- 1. キャラクター＆レベルステータスカード -->
+        <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-lg border-4 border-sky-200 relative overflow-hidden">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+                <!-- キャラクターイラストエリア -->
+                <div id="char-container" class="w-28 h-28 sm:w-32 sm:h-32 bg-sky-50 rounded-full border-4 border-sky-300 flex items-center justify-center shrink-0 shadow-inner relative">
+                    <div id="char-svg" class="w-24 h-24 animate-float">
+                        <!-- JSでキャラクターSVGを挿入 -->
+                    </div>
+                    <span id="char-badge" class="absolute -bottom-2 bg-amber-400 text-white text-xs font-extrabold px-3 py-0.5 rounded-full shadow border-2 border-white">
+                        Lv.1
+                    </span>
+                </div>
+
+                <!-- ステータス＆セリフ -->
+                <div class="flex-1 text-center sm:text-left w-full">
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                        <span id="char-title" class="bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1 rounded-full">
+                            ふしぎなタマゴ
+                        </span>
+                        <span class="text-xs font-bold text-slate-400">
+                            おてつだい <span id="total-chores-count" class="text-orange-500 text-sm">0</span> かい<ruby>達成<rt>たっせい</rt></ruby>！
+                        </span>
+                    </div>
+
+                    <!-- 吹き出し風セリフ -->
+                    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5 mb-3 relative">
+                        <p id="char-message" class="text-sm sm:text-base font-bold text-slate-700">
+                            「きょうも おてつだい がんばろう！」
+                        </p>
+                    </div>
+
+                    <!-- 次のレベルまでの経験値バー -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold text-slate-500 mb-1">
+                            <span>つぎの しんか まで</span>
+                            <span id="exp-text">あと 3 かい</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-3.5 p-0.5 border border-slate-200">
+                            <div id="exp-bar" class="bg-gradient-to-r from-sky-400 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 現在の残りゲーム時間表示カード -->
+        <section class="bg-gradient-to-br from-emerald-400 to-teal-500 rounded-3xl p-5 sm:p-6 text-white shadow-lg border-4 border-emerald-200 text-center relative overflow-hidden">
+            <!-- 背景装飾 -->
+            <div class="absolute -right-6 -top-6 text-white/15 text-8xl pointer-events-none">🎮</div>
+            
+            <p class="text-sm sm:text-base font-extrabold tracking-wider mb-1 text-emerald-50">
+                いま あそべる ゲームじかん
+            </p>
+            
+            <div class="flex items-baseline justify-center gap-2 my-1">
+                <span class="text-3xl sm:text-4xl">⏰</span>
+                <span id="remaining-minutes" class="text-5xl sm:text-6xl font-extrabold tracking-tight drop-shadow">
+                    0
+                </span>
+                <span class="text-2xl sm:text-3xl font-extrabold">ふん</span>
+            </div>
+
+            <p id="remaining-hours-text" class="text-xs sm:text-sm font-bold bg-black/15 inline-block px-4 py-1 rounded-full mt-1">
+                （0じかん 0ふん）
+            </p>
+        </section>
+
+        <!-- 3. きょうのおてつだいリスト -->
+        <section class="bg-white rounded-3xl p-5 shadow-lg border-4 border-amber-200">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                    <span>✨</span>
+                    <span>きょうの おてつだい</span>
+                </h2>
+                <span class="text-xs font-bold bg-amber-100 text-amber-700 px-3 py-1 rounded-full">
+                    1にち 1かい できるよ！
+                </span>
+            </div>
+
+            <!-- コンボボーナスお祝いバナー（全達成時のみ表示） -->
+            <div id="perfect-banner" class="hidden mb-4 bg-gradient-to-r from-pink-400 via-amber-400 to-sky-400 text-white p-3 rounded-2xl text-center shadow-md animate-bounce">
+                <p class="font-extrabold text-base sm:text-lg">
+                    🎉 パーフェクト！ぜんぶ できたね！すごい！ 🎉
+                </p>
+            </div>
+
+            <!-- おてつだいボタン一覧（5項目が見やすいレスポンシブグリッド） -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4" id="chores-list">
+                <!-- JSでカードを生成 -->
+            </div>
+
+            <!-- 誤操作防止用の控えめなリセット・デバッグ操作エリア -->
+            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <button onclick="openUndoModal()" class="hover:text-slate-600 underline flex items-center gap-1 py-1">
+                    <span>↩️</span> まちがえて おしたとき（とりけし）
+                </button>
+                <button onclick="simulateNextDay()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg font-bold transition flex items-center gap-1" title="テスト用に日付を1日進めます">
+                    <span>⏩</span> つぎの日にする（テスト用）
+                </button>
+            </div>
+        </section>
+
+        <!-- 4. ゲームじかんをつかう（消費）セクション -->
+        <section class="bg-white rounded-3xl p-5 shadow-lg border-4 border-purple-200">
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-800 flex items-center gap-2 mb-3">
+                <span>🎮</span>
+                <span>ゲームを したら へらそう</span>
+            </h2>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mb-4">
+                あそんだ じかんを えらんでね！
+            </p>
+
+            <!-- クイック選択ボタン -->
+            <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-4">
+                <button onclick="setPlayMinutes(5)" class="btn-push bg-purple-100 hover:bg-purple-200 text-purple-700 font-extrabold py-3 rounded-2xl border-2 border-purple-300 text-sm sm:text-base">
+                    5ふん
+                </button>
+                <button onclick="setPlayMinutes(10)" class="btn-push bg-purple-100 hover:bg-purple-200 text-purple-700 font-extrabold py-3 rounded-2xl border-2 border-purple-300 text-sm sm:text-base">
+                    10ぷん
+                </button>
+                <button onclick="setPlayMinutes(15)" class="btn-push bg-purple-100 hover:bg-purple-200 text-purple-700 font-extrabold py-3 rounded-2xl border-2 border-purple-300 text-sm sm:text-base">
+                    15ふん
+                </button>
+                <button onclick="setPlayMinutes(30)" class="btn-push bg-purple-100 hover:bg-purple-200 text-purple-700 font-extrabold py-3 rounded-2xl border-2 border-purple-300 text-sm sm:text-base">
+                    30ぷん
+                </button>
+            </div>
+
+            <!-- 数字入力＆決定ボタン -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="flex items-center justify-center bg-slate-50 border-2 border-slate-200 rounded-2xl px-3 py-2 flex-1">
+                    <button onclick="adjustPlayMinutes(-5)" class="w-10 h-10 bg-white rounded-xl shadow font-extrabold text-xl text-slate-600 hover:bg-slate-100 active:scale-95">
+                        －
+                    </button>
+                    <input type="number" id="play-minutes-input" value="15" min="1" max="300" class="w-20 text-center bg-transparent text-2xl font-extrabold text-purple-700 focus:outline-none">
+                    <span class="font-extrabold text-slate-600 mr-2">ふん</span>
+                    <button onclick="adjustPlayMinutes(5)" class="w-10 h-10 bg-white rounded-xl shadow font-extrabold text-xl text-slate-600 hover:bg-slate-100 active:scale-95">
+                        ＋
+                    </button>
+                </div>
+
+                <button onclick="consumeGameTime()" class="btn-push bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 text-white font-extrabold text-lg py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 shrink-0">
+                    <span>🕹️</span>
+                    <span>ゲームした！</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. りれき（タイムライン） -->
+        <section class="bg-white rounded-3xl p-5 shadow-lg border-4 border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                    <span>📜</span>
+                    <span>おてつだい・ゲームの りれき</span>
+                </h2>
+                <span class="text-xs font-bold text-slate-400">さいきん 15けん</span>
+            </div>
+
+            <div id="history-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <!-- JSで履歴を表示 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- カレンダー（きろく）ビュー -->
+    <section id="view-calendar" class="max-w-2xl mx-auto px-4 space-y-5 hidden">
+
+        <!-- 月間まとめサマリーカード -->
+        <div class="bg-gradient-to-r from-sky-400 via-blue-400 to-indigo-400 rounded-3xl p-4 sm:p-5 text-white shadow-lg border-4 border-sky-200">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5">
+                    <span>🏆</span>
+                    <span id="cal-summary-month-title">12がつの がんばり</span>
+                </h2>
+                <span class="text-xs font-bold bg-white/25 px-3 py-1 rounded-full">
+                    ひづけを タップで くわしく見れるよ！
+                </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                <div class="bg-white/20 backdrop-blur-xs rounded-2xl p-2.5 sm:p-3 border border-white/30">
+                    <p class="text-[11px] sm:text-xs font-bold text-sky-50 mb-0.5">👑 コンプリート</p>
+                    <p class="text-xl sm:text-2xl font-extrabold">
+                        <span id="cal-stat-perfect">0</span><span class="text-xs sm:text-sm ml-0.5">にち</span>
+                    </p>
+                </div>
+                <div class="bg-white/20 backdrop-blur-xs rounded-2xl p-2.5 sm:p-3 border border-white/30">
+                    <p class="text-[11px] sm:text-xs font-bold text-sky-50 mb-0.5">✨ おてつだい</p>
+                    <p class="text-xl sm:text-2xl font-extrabold">
+                        <span id="cal-stat-chores">0</span><span class="text-xs sm:text-sm ml-0.5">かい</span>
+                    </p>
+                </div>
+                <div class="bg-white/20 backdrop-blur-xs rounded-2xl p-2.5 sm:p-3 border border-white/30">
+                    <p class="text-[11px] sm:text-xs font-bold text-sky-50 mb-0.5">⏰ ためたじかん</p>
+                    <p class="text-xl sm:text-2xl font-extrabold">
+                        <span id="cal-stat-earned">0</span><span class="text-xs sm:text-sm ml-0.5">ふん</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- カレンダー本体カード -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-lg border-4 border-amber-200">
+            <!-- 年月ナビゲーション -->
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <button onclick="changeCalendarMonth(-1)" class="btn-push bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1">
+                    <span>◀</span> まえの月
+                </button>
+
+                <div class="text-center">
+                    <h3 id="cal-month-label" class="text-lg sm:text-2xl font-extrabold text-slate-800">
+                        2026ねん 12がつ
+                    </h3>
+                    <button onclick="resetCalendarToCurrent()" class="text-xs font-bold text-amber-600 hover:text-amber-700 underline mt-0.5">
+                        こんげつに もどる
+                    </button>
+                </div>
+
+                <button onclick="changeCalendarMonth(1)" class="btn-push bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold px-3 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1">
+                    つぎの月 <span>▶</span>
+                </button>
+            </div>
+
+            <!-- 曜日ヘッダー（日曜始まり） -->
+            <div class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center mb-1.5">
+                <div class="text-xs font-extrabold text-rose-500 py-1 bg-rose-50 rounded-lg">にち</div>
+                <div class="text-xs font-extrabold text-slate-600 py-1 bg-slate-50 rounded-lg">げつ</div>
+                <div class="text-xs font-extrabold text-slate-600 py-1 bg-slate-50 rounded-lg">か</div>
+                <div class="text-xs font-extrabold text-slate-600 py-1 bg-slate-50 rounded-lg">すい</div>
+                <div class="text-xs font-extrabold text-slate-600 py-1 bg-slate-50 rounded-lg">もく</div>
+                <div class="text-xs font-extrabold text-slate-600 py-1 bg-slate-50 rounded-lg">きん</div>
+                <div class="text-xs font-extrabold text-sky-500 py-1 bg-sky-50 rounded-lg">ど</div>
+            </div>
+
+            <!-- カレンダー日付グリッド -->
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1 sm:gap-1.5">
+                <!-- JSで日付セルを生成 -->
+            </div>
+
+            <!-- スタンプ凡例 -->
+            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs font-bold text-slate-500">
+                <div class="flex items-center gap-1">
+                    <span class="text-base">👑</span>
+                    <span>5つ ぜんぶ達成！</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-base">🌟</span>
+                    <span>3〜4つ 達成</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-base">⭐</span>
+                    <span>1〜2つ 達成</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-base">🎮</span>
+                    <span>ゲームのみ</span>
+                </div>
+            </div>
+
+            <!-- テスト用日付送りボタン（カレンダー画面からもすぐ試せるように配置） -->
+            <div class="mt-3 pt-2 border-t border-slate-100 flex justify-end">
+                <button onclick="simulateNextDay()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1" title="テスト用に日付を1日進めます">
+                    <span>⏩</span> つぎの日にする（テスト用）
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- カレンダー日別詳細モーダル -->
+    <div id="day-detail-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border-4 border-sky-300 transform transition-all scale-95" id="day-detail-box">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="detail-date-title" class="text-lg sm:text-xl font-extrabold text-slate-800">
+                    12がつ 14にち (げつ)
+                </h3>
+                <span id="detail-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
+                    きろく
+                </span>
+            </div>
+
+            <!-- その日の時間サマリー -->
+            <div class="grid grid-cols-2 gap-2.5 mb-4">
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-2.5 text-center">
+                    <p class="text-xs font-bold text-emerald-700">ためた じかん</p>
+                    <p id="detail-earned-mins" class="text-xl font-extrabold text-emerald-600">+0ふん</p>
+                </div>
+                <div class="bg-purple-50 border-2 border-purple-200 rounded-2xl p-2.5 text-center">
+                    <p class="text-xs font-bold text-purple-700">あそんだ じかん</p>
+                    <p id="detail-spent-mins" class="text-xl font-extrabold text-purple-600">-0ふん</p>
+                </div>
+            </div>
+
+            <!-- 達成したお手伝い一覧 -->
+            <div class="mb-5">
+                <p class="text-xs font-extrabold text-slate-500 mb-2">やった おてつだい：</p>
+                <div id="detail-chores-list" class="space-y-2">
+                    <!-- JSで生成 -->
+                </div>
+            </div>
+
+            <button onclick="closeDayDetailModal()" class="btn-push w-full bg-sky-400 hover:bg-sky-500 text-white font-extrabold py-3 rounded-2xl text-base">
+                とじる
+            </button>
+        </div>
+    </div>
+
+    <!-- カスタムメッセージモーダル（alertの代わり） -->
+    <div id="message-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-300 transform transition-all scale-95" id="message-modal-box">
+            <div id="modal-emoji" class="text-5xl mb-3">🎉</div>
+            <h3 id="modal-title" class="text-xl font-extrabold text-slate-800 mb-2">やったね！</h3>
+            <p id="modal-body" class="text-sm sm:text-base font-bold text-slate-600 mb-5 leading-relaxed">
+                メッセージ内容
+            </p>
+            <button onclick="closeMessageModal()" class="btn-push w-full bg-amber-400 hover:bg-amber-500 text-white font-extrabold py-3 rounded-2xl text-lg">
+                OK！
+            </button>
+        </div>
+    </div>
+
+    <!-- 取り消し確認モーダル -->
+    <div id="undo-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-slate-300">
+            <div class="text-4xl mb-2">↩️</div>
+            <h3 class="text-lg font-extrabold text-slate-800 mb-2">どれを とりけす？</h3>
+            <p class="text-xs font-bold text-slate-500 mb-4">
+                きょう おした スタンプを もとに もどせるよ
+            </p>
+            <div id="undo-list" class="space-y-2 mb-5">
+                <!-- JSで完了済み項目を表示 -->
+            </div>
+            <button onclick="closeUndoModal()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold py-2.5 rounded-2xl">
+                やめる
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. アプリ設定・マスターデータ
+        // ==========================================
+        const STORAGE_KEY = 'otetsudai_quest_data_v1';
+
+        // お手伝いリスト定義（全5項目）
+        const CHORES = [
+            {
+                id: 'bath',
+                name: 'おふろあらい',
+                rubyName: 'おふろあらい',
+                minutes: 15,
+                emoji: '🛁',
+                color: 'sky',
+                bgClass: 'bg-sky-50 border-sky-300 hover:bg-sky-100',
+                badgeClass: 'bg-sky-500 text-white'
+            },
+            {
+                id: 'trash',
+                name: 'ゴミすて',
+                rubyName: 'ゴミすて',
+                minutes: 5,
+                emoji: '🗑️',
+                color: 'emerald',
+                bgClass: 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100',
+                badgeClass: 'bg-emerald-500 text-white'
+            },
+            {
+                id: 'items',
+                name: 'わすれもの ゼロ',
+                rubyName: '<ruby>忘<rt>わす</rt></ruby>れもの ゼロ',
+                minutes: 15,
+                emoji: '🎒',
+                color: 'orange',
+                bgClass: 'bg-orange-50 border-orange-300 hover:bg-orange-100',
+                badgeClass: 'bg-orange-500 text-white'
+            },
+            {
+                id: 'calm',
+                name: '1にち おこらなかった',
+                rubyName: '1にち <ruby>怒<rt>おこ</rt></ruby>らなかった',
+                minutes: 15,
+                emoji: '😊',
+                color: 'pink',
+                bgClass: 'bg-pink-50 border-pink-300 hover:bg-pink-100',
+                badgeClass: 'bg-pink-500 text-white'
+            },
+            {
+                id: 'tidy',
+                name: 'へやの かたづけ',
+                rubyName: '<ruby>部屋<rt>へや</rt></ruby>の かたづけ',
+                minutes: 15,
+                emoji: '🧸',
+                color: 'indigo',
+                bgClass: 'bg-indigo-50 border-indigo-300 hover:bg-indigo-100',
+                badgeClass: 'bg-indigo-500 text-white'
+            }
+        ];
+
+        // キャラクター進化ステージ定義（累計お手伝い回数で進化）
+        const CHAR_STAGES = [
+            {
+                minLevel: 1,
+                title: 'ふしぎなタマゴ',
+                message: '「おてつだいの パワーで もうすぐ うまれそう！」',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <ellipse cx="50" cy="55" rx="32" ry="38" fill="#FEF3C7" stroke="#F59E0B" stroke-width="4"/>
+                        <circle cx="38" cy="45" r="5" fill="#FBBF24"/>
+                        <circle cx="62" cy="60" r="7" fill="#FBBF24"/>
+                        <circle cx="45" cy="72" r="4" fill="#FBBF24"/>
+                        <path d="M 38 35 Q 50 42 62 35" stroke="#D97706" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                minLevel: 2,
+                title: 'げんきなヒヨコ',
+                message: '「ピヨピヨ！おてつだい ありがとう！」',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <circle cx="50" cy="58" r="32" fill="#FDE047" stroke="#EAB308" stroke-width="4"/>
+                        <path d="M 45 26 Q 50 15 55 26" stroke="#EAB308" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        <circle cx="38" cy="52" r="4" fill="#1E293B"/>
+                        <circle cx="62" cy="52" r="4" fill="#1E293B"/>
+                        <polygon points="44,60 56,60 50,69" fill="#F97316"/>
+                        <ellipse cx="28" cy="60" rx="5" ry="3" fill="#FCA5A5"/>
+                        <ellipse cx="72" cy="60" rx="5" ry="3" fill="#FCA5A5"/>
+                      </svg>`
+            },
+            {
+                minLevel: 4,
+                title: 'ゆうしゃニワトリ',
+                message: '「コケコッコー！きみは おてつだいマスターだ！」',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <path d="M 40 24 C 40 12, 50 12, 50 22 C 50 12, 60 12, 60 24" fill="#EF4444" stroke="#DC2626" stroke-width="3"/>
+                        <circle cx="50" cy="58" r="32" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="4"/>
+                        <circle cx="38" cy="50" r="4" fill="#1E293B"/>
+                        <circle cx="62" cy="50" r="4" fill="#1E293B"/>
+                        <polygon points="43,58 57,58 50,68" fill="#F59E0B"/>
+                        <circle cx="50" cy="72" r="5" fill="#EF4444"/>
+                      </svg>`
+            },
+            {
+                minLevel: 7,
+                title: 'ちびっこドラゴン',
+                message: '「ガオー！すごい パワーが みなぎってきたぞ！」',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <polygon points="25,35 15,15 38,25" fill="#34D399" stroke="#059669" stroke-width="3"/>
+                        <polygon points="75,35 85,15 62,25" fill="#34D399" stroke="#059669" stroke-width="3"/>
+                        <circle cx="50" cy="58" r="32" fill="#6EE7B7" stroke="#059669" stroke-width="4"/>
+                        <circle cx="38" cy="50" r="4.5" fill="#1E293B"/>
+                        <circle cx="62" cy="50" r="4.5" fill="#1E293B"/>
+                        <path d="M 40 66 Q 50 75 60 66" stroke="#059669" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                        <polygon points="42,67 45,73 48,68" fill="#FFF"/>
+                        <polygon points="52,68 55,73 58,67" fill="#FFF"/>
+                      </svg>`
+            },
+            {
+                minLevel: 10,
+                title: 'でんせつのキングドラゴン',
+                message: '「きみこそ さいきょうの おてつだい ゆうしゃだ！！」',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <polygon points="35,24 42,10 50,20 58,10 65,24" fill="#FBBF24" stroke="#D97706" stroke-width="2.5"/>
+                        <polygon points="22,38 10,18 35,28" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+                        <polygon points="78,38 90,18 65,28" fill="#F59E0B" stroke="#B45309" stroke-width="3"/>
+                        <circle cx="50" cy="60" r="31" fill="#FDE047" stroke="#D97706" stroke-width="4"/>
+                        <circle cx="38" cy="52" r="4.5" fill="#B91C1C"/>
+                        <circle cx="62" cy="52" r="4.5" fill="#B91C1C"/>
+                        <path d="M 38 68 Q 50 78 62 68" stroke="#B45309" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                      </svg>`
+            }
+        ];
+
+        // アプリの状態データ
+        let appState = {
+            remainingMinutes: 0,
+            totalChoresCount: 0,
+            currentDateStr: getTodayString(),
+            completedToday: {
+                bath: false,
+                trash: false,
+                items: false,
+                calm: false,
+                tidy: false
+            },
+            // 日付ごとの詳細記録 { "YYYY-MM-DD": { chores: ['bath', ...], earnedMinutes: 15, spentMinutes: 10 } }
+            dailyLogs: {},
+            history: [],
+            isMuted: false
+        };
+
+        // 現在表示中のタブとカレンダー年月
+        let activeTab = 'home';
+        let calendarViewYear = new Date().getFullYear();
+        let calendarViewMonth = new Date().getMonth(); // 0-11
+
+        // ==========================================
+        // 2. Web Audio API による効果音生成（外部ファイル不要）
+        // ==========================================
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (appState.isMuted) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+
+                if (type === 'stamp') {
+                    // スタンプ音：ポンッ！＋キラリーン♪
+                    const osc1 = audioCtx.createOscillator();
+                    const gain1 = audioCtx.createGain();
+                    osc1.type = 'sine';
+                    osc1.frequency.setValueAtTime(300, now);
+                    osc1.frequency.exponentialRampToValueAtTime(600, now + 0.12);
+                    gain1.gain.setValueAtTime(0.3, now);
+                    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                    osc1.connect(gain1);
+                    gain1.connect(audioCtx.destination);
+                    osc1.start(now);
+                    osc1.stop(now + 0.15);
+
+                    // キラキラ音
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // ド・ミ・ソ・ド
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + 0.1 + idx * 0.06);
+                        gain.gain.setValueAtTime(0.2, now + 0.1 + idx * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35 + idx * 0.06);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + 0.1 + idx * 0.06);
+                        osc.stop(now + 0.35 + idx * 0.06);
+                    });
+
+                } else if (type === 'levelup') {
+                    // レベルアップファンファーレ！
+                    const melody = [523.25, 523.25, 523.25, 659.25, 783.99, 1046.50];
+                    const times = [0, 0.12, 0.24, 0.36, 0.50, 0.68];
+                    const durations = [0.1, 0.1, 0.1, 0.12, 0.15, 0.45];
+
+                    melody.forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(freq, now + times[i]);
+                        gain.gain.setValueAtTime(0.15, now + times[i]);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + times[i] + durations[i]);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + times[i]);
+                        osc.stop(now + times[i] + durations[i]);
+                    });
+
+                } else if (type === 'game') {
+                    // ゲーム時間消費音（ピコピコ下降音）
+                    const notes = [587.33, 493.88, 392.00];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25 + idx * 0.08);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + 0.25 + idx * 0.08);
+                    });
+
+                } else if (type === 'click') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                }
+            } catch (e) {
+                console.warn('Audio play error:', e);
+            }
+        }
+
+        function toggleMute() {
+            appState.isMuted = !appState.isMuted;
+            saveData();
+            updateMuteUI();
+            if (!appState.isMuted) playSound('click');
+        }
+
+        function updateMuteUI() {
+            const icon = document.getElementById('mute-icon');
+            icon.textContent = appState.isMuted ? '🔇' : '🔊';
+        }
+
+        // ==========================================
+        // 3. 日付管理とデータの永続化 (localStorage)
+        // ==========================================
+        function getTodayString(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDisplayDate(dateStr) {
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            const weekdays = ['にち', 'げつ', 'か', 'すい', 'もく', 'きん', 'ど'];
+            const w = weekdays[d.getDay()];
+            return `${Number(parts[1])}がつ ${Number(parts[2])}にち (${w})`;
+        }
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState = {
+                        ...appState,
+                        ...parsed,
+                        completedToday: {
+                            bath: false,
+                            trash: false,
+                            items: false,
+                            calm: false,
+                            tidy: false,
+                            ...(parsed.completedToday || {})
+                        }
+                    };
+                }
+            } catch (e) {
+                console.error('データの読み込みに失敗しました', e);
+            }
+
+            // 日付が変わっていたら今日のお手伝いチェックを自動リセット
+            const realToday = getTodayString();
+            if (appState.currentDateStr !== realToday) {
+                appState.currentDateStr = realToday;
+                appState.completedToday = { bath: false, trash: false, items: false, calm: false, tidy: false };
+                saveData();
+            }
+
+            // 既存の完了状態があれば当日ログへ同期（後方互換）
+            syncTodayToDailyLog();
+
+            // カレンダーの初期表示月をアプリの現在日付に合わせる
+            const parts = appState.currentDateStr.split('-');
+            if (parts.length === 3) {
+                calendarViewYear = Number(parts[0]);
+                calendarViewMonth = Number(parts[1]) - 1;
+            }
+        }
+
+        // 指定日のログオブジェクトを取得（なければ初期化して返す）
+        function ensureDailyLog(dateStr) {
+            if (!appState.dailyLogs) {
+                appState.dailyLogs = {};
+            }
+            if (!appState.dailyLogs[dateStr]) {
+                appState.dailyLogs[dateStr] = {
+                    chores: [],
+                    earnedMinutes: 0,
+                    spentMinutes: 0
+                };
+            }
+            return appState.dailyLogs[dateStr];
+        }
+
+        // 当日の完了状態を dailyLogs に確実に反映する
+        function syncTodayToDailyLog() {
+            const log = ensureDailyLog(appState.currentDateStr);
+            const activeIds = CHORES.filter(c => appState.completedToday[c.id]).map(c => c.id);
+            log.chores = activeIds;
+            log.earnedMinutes = activeIds.reduce((sum, id) => {
+                const c = CHORES.find(item => item.id === id);
+                return sum + (c ? c.minutes : 0);
+            }, 0);
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('データの保存に失敗しました', e);
+            }
+        }
+
+        // デバッグ用：次の日に進める機能
+        function simulateNextDay() {
+            playSound('click');
+            const parts = appState.currentDateStr.split('-');
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            d.setDate(d.getDate() + 1);
+            const nextStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            
+            appState.currentDateStr = nextStr;
+            appState.completedToday = { bath: false, trash: false, items: false, calm: false, tidy: false };
+            calendarViewYear = d.getFullYear();
+            calendarViewMonth = d.getMonth();
+
+            saveData();
+            renderAll();
+            showMessageModal('🌅', 'あたらしい 1にち！', `${formatDisplayDate(nextStr)} になったよ！\nまた おてつだいに ちょうせん しよう！`);
+        }
+
+        // ==========================================
+        // 4. レベル・キャラクター計算ロジック
+        // ==========================================
+        function getLevelInfo(totalCount) {
+            // 3回お手伝いするごとに1レベルアップ
+            const level = Math.floor(totalCount / 3) + 1;
+            const remainder = totalCount % 3;
+            const toNext = 3 - remainder;
+            const progressPercent = (remainder / 3) * 100;
+
+            // レベルに応じたキャラクターステージを取得
+            let currentStage = CHAR_STAGES[0];
+            for (const stage of CHAR_STAGES) {
+                if (level >= stage.minLevel) {
+                    currentStage = stage;
+                }
+            }
+
+            return { level, toNext, progressPercent, currentStage };
+        }
+
+        // ==========================================
+        // 5. お手伝い達成＆取り消しアクション
+        // ==========================================
+        function completeChore(choreId) {
+            if (appState.completedToday[choreId]) return;
+
+            const chore = CHORES.find(c => c.id === choreId);
+            if (!chore) return;
+
+            const prevLevel = getLevelInfo(appState.totalChoresCount).level;
+
+            // 状態更新
+            appState.completedToday[choreId] = true;
+            appState.remainingMinutes += chore.minutes;
+            appState.totalChoresCount += 1;
+
+            // 日別ログを更新
+            syncTodayToDailyLog();
+
+            // 履歴に追加
+            addHistory('earn', `${chore.emoji} ${chore.name}`, `+${chore.minutes}ふん`);
+            saveData();
+
+            const newLevelInfo = getLevelInfo(appState.totalChoresCount);
+            const isLevelUp = newLevelInfo.level > prevLevel;
+            const isAllCompleted = CHORES.every(c => appState.completedToday[c.id]);
+
+            // 画面再描画
+            renderAll(choreId);
+
+            // 演出（効果音＋紙吹雪）
+            fireConfetti(isLevelUp || isAllCompleted ? 120 : 50);
+
+            if (isLevelUp) {
+                playSound('levelup');
+                const charContainer = document.getElementById('char-container');
+                charContainer.classList.add('animate-levelup');
+                setTimeout(() => charContainer.classList.remove('animate-levelup'), 900);
+
+                showMessageModal(
+                    '🎊',
+                    `レベルアップ！ Lv.${newLevelInfo.level}`,
+                    `おめでとう！\nキャラクターが「${newLevelInfo.currentStage.title}」になったよ！`
+                );
+            } else if (isAllCompleted) {
+                playSound('levelup');
+                showMessageModal(
+                    '🏆',
+                    'きょうの おてつだい コンプリート！',
+                    `${CHORES.length}つ ぜんぶ できたね！\nとっても えらい！！`
+                );
+            } else {
+                playSound('stamp');
+            }
+        }
+
+        // 誤操作取り消しモーダル
+        function openUndoModal() {
+            const completedList = CHORES.filter(c => appState.completedToday[c.id]);
+            const container = document.getElementById('undo-list');
+            container.innerHTML = '';
+
+            if (completedList.length === 0) {
+                container.innerHTML = `<p class="text-sm font-bold text-slate-400 py-2">きょう かんりょうした おてつだいは ないよ</p>`;
+            } else {
+                completedList.forEach(chore => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-bold py-2.5 px-4 rounded-2xl flex items-center justify-between';
+                    btn.innerHTML = `
+                        <span>${chore.emoji} ${chore.name}</span>
+                        <span class="text-xs bg-rose-500 text-white px-2 py-0.5 rounded-full">とりけす (-${chore.minutes}ふん)</span>
+                    `;
+                    btn.onclick = () => undoChore(chore.id);
+                    container.appendChild(btn);
+                });
+            }
+
+            const modal = document.getElementById('undo-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeUndoModal() {
+            const modal = document.getElementById('undo-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function undoChore(choreId) {
+            const chore = CHORES.find(c => c.id === choreId);
+            if (!chore || !appState.completedToday[choreId]) return;
+
+            appState.completedToday[choreId] = false;
+            appState.remainingMinutes = Math.max(0, appState.remainingMinutes - chore.minutes);
+            appState.totalChoresCount = Math.max(0, appState.totalChoresCount - 1);
+
+            // 日別ログを更新
+            syncTodayToDailyLog();
+
+            addHistory('undo', `↩️ ${chore.name} をとりけし`, `-${chore.minutes}ふん`);
+            saveData();
+            closeUndoModal();
+            renderAll();
+            playSound('click');
+        }
+
+        // ==========================================
+        // 6. ゲーム時間の消費アクション
+        // ==========================================
+        function setPlayMinutes(mins) {
+            playSound('click');
+            document.getElementById('play-minutes-input').value = mins;
+        }
+
+        function adjustPlayMinutes(delta) {
+            playSound('click');
+            const input = document.getElementById('play-minutes-input');
+            let val = parseInt(input.value, 10) || 0;
+            val = Math.max(1, Math.min(300, val + delta));
+            input.value = val;
+        }
+
+        function consumeGameTime() {
+            const input = document.getElementById('play-minutes-input');
+            const playMins = parseInt(input.value, 10);
+
+            if (isNaN(playMins) || playMins <= 0) {
+                showMessageModal('❓', 'じかんを いれてね', '1ぷん いじょうの すうじを いれてね！');
+                return;
+            }
+
+            if (appState.remainingMinutes <= 0) {
+                showMessageModal('💦', 'ゲームじかんが 0ふん だよ', 'おてつだいを して ゲームじかんを ためよう！');
+                return;
+            }
+
+            if (playMins > appState.remainingMinutes) {
+                showMessageModal(
+                    '⚠️',
+                    'じかんが たりないよ！',
+                    `いま あそべるのは ${appState.remainingMinutes}ふん までだよ。\nすうじを へらしてね！`
+                );
+                return;
+            }
+
+            // 時間を減らす
+            appState.remainingMinutes -= playMins;
+
+            // 日別ログにゲーム使用時間を加算
+            const todayLog = ensureDailyLog(appState.currentDateStr);
+            todayLog.spentMinutes = (todayLog.spentMinutes || 0) + playMins;
+
+            addHistory('spend', `🎮 ゲームを あそんだ`, `-${playMins}ふん`);
+            saveData();
+            renderAll();
+            playSound('game');
+
+            showMessageModal(
+                '🕹️',
+                `${playMins}ふん ゲームしたね！`,
+                `のこり ゲームじかんは ${appState.remainingMinutes}ふん だよ！`
+            );
+        }
+
+        // ==========================================
+        // 7. 履歴管理
+        // ==========================================
+        function addHistory(type, title, changeText) {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const dateParts = appState.currentDateStr.split('-');
+            const shortDate = `${Number(dateParts[1])}/${Number(dateParts[2])}`;
+
+            appState.history.unshift({
+                type,
+                title,
+                changeText,
+                timestamp: `${shortDate} ${timeStr}`
+            });
+
+            // 最大30件まで保持
+            if (appState.history.length > 30) {
+                appState.history = appState.history.slice(0, 30);
+            }
+        }
+
+        // ==========================================
+        // 8. UI レンダリング（画面更新）
+        // ==========================================
+        function renderAll(justCompletedId = null) {
+            // 日付表示
+            document.getElementById('date-display').textContent = formatDisplayDate(appState.currentDateStr);
+            updateMuteUI();
+
+            // キャラクター＆レベル表示
+            const levelInfo = getLevelInfo(appState.totalChoresCount);
+            document.getElementById('char-svg').innerHTML = levelInfo.currentStage.svg;
+            document.getElementById('char-badge').textContent = `Lv.${levelInfo.level}`;
+            document.getElementById('char-title').textContent = levelInfo.currentStage.title;
+            document.getElementById('char-message').textContent = levelInfo.currentStage.message;
+            document.getElementById('total-chores-count').textContent = appState.totalChoresCount;
+            document.getElementById('exp-text').textContent = `あと ${levelInfo.toNext} かい`;
+            document.getElementById('exp-bar').style.width = `${levelInfo.progressPercent}%`;
+
+            // 残りゲーム時間表示
+            const rem = appState.remainingMinutes;
+            document.getElementById('remaining-minutes').textContent = rem;
+            const hrs = Math.floor(rem / 60);
+            const mins = rem % 60;
+            document.getElementById('remaining-hours-text').textContent = `（${hrs}じかん ${mins}ふん）`;
+
+            // パーフェクトバナー
+            const isAllDone = CHORES.every(c => appState.completedToday[c.id]);
+            const perfectBanner = document.getElementById('perfect-banner');
+            if (isAllDone) {
+                perfectBanner.classList.remove('hidden');
+            } else {
+                perfectBanner.classList.add('hidden');
+            }
+
+            // お手伝いカード描画
+            const choresContainer = document.getElementById('chores-list');
+            choresContainer.innerHTML = '';
+
+            CHORES.forEach(chore => {
+                const isDone = appState.completedToday[chore.id];
+                const isJustNow = (justCompletedId === chore.id);
+
+                const card = document.createElement('button');
+                card.disabled = isDone;
+                card.onclick = () => completeChore(chore.id);
+
+                if (isDone) {
+                    card.className = `relative rounded-2xl p-4 border-4 border-slate-200 bg-slate-100 flex flex-col items-center justify-center text-center opacity-90 cursor-default transition-all`;
+                } else {
+                    card.className = `btn-push relative rounded-2xl p-4 border-4 ${chore.bgClass} flex flex-col items-center justify-center text-center cursor-pointer`;
+                }
+
+                card.innerHTML = `
+                    <div class="text-4xl sm:text-5xl mb-2 ${isDone ? 'grayscale opacity-50' : ''}">
+                        ${chore.emoji}
+                    </div>
+                    <div class="font-extrabold text-base sm:text-lg text-slate-800 mb-1.5">
+                        ${chore.rubyName}
+                    </div>
+                    <span class="${isDone ? 'bg-slate-400 text-white' : chore.badgeClass} text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full shadow-xs">
+                        ＋${chore.minutes}ふん
+                    </span>
+
+                    ${isDone ? `
+                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <div class="${isJustNow ? 'animate-stamp' : '-rotate-6'} border-4 border-rose-500 text-rose-500 bg-white/90 font-extrabold text-xl sm:text-2xl px-4 py-1 rounded-xl shadow-md tracking-widest">
+                                できた！
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+
+                choresContainer.appendChild(card);
+            });
+
+            // 履歴描画
+            const historyContainer = document.getElementById('history-list');
+            historyContainer.innerHTML = '';
+
+            if (appState.history.length === 0) {
+                historyContainer.innerHTML = `
+                    <p class="text-center text-sm font-bold text-slate-400 py-6">
+                        まだ りれきが ないよ。おてつだいを してみよう！
+                    </p>
+                `;
+            } else {
+                appState.history.slice(0, 15).forEach(item => {
+                    const row = document.createElement('div');
+                    let badgeStyle = 'bg-emerald-100 text-emerald-700';
+                    if (item.type === 'spend') badgeStyle = 'bg-purple-100 text-purple-700';
+                    if (item.type === 'undo') badgeStyle = 'bg-slate-200 text-slate-600';
+
+                    row.className = 'flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-slate-400">${item.timestamp}</span>
+                            <span class="text-sm font-bold text-slate-700">${item.title}</span>
+                        </div>
+                        <span class="${badgeStyle} text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0">
+                            ${item.changeText}
+                        </span>
+                    `;
+                    historyContainer.appendChild(row);
+                });
+            }
+
+            // カレンダーも最新状態に更新
+            renderCalendar();
+        }
+
+        // ==========================================
+        // 8.5 タブ切り替え＆カレンダー履歴機能
+        // ==========================================
+        function switchTab(tabName) {
+            playSound('click');
+            activeTab = tabName;
+
+            const homeView = document.getElementById('view-home');
+            const calView = document.getElementById('view-calendar');
+            const tabHome = document.getElementById('tab-home');
+            const tabCal = document.getElementById('tab-calendar');
+
+            if (tabName === 'home') {
+                homeView.classList.remove('hidden');
+                calView.classList.add('hidden');
+
+                tabHome.className = 'py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all bg-amber-400 text-white shadow';
+                tabCal.className = 'py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-amber-50';
+            } else {
+                homeView.classList.add('hidden');
+                calView.classList.remove('hidden');
+
+                tabCal.className = 'py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all bg-sky-400 text-white shadow';
+                tabHome.className = 'py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 transition-all text-slate-600 hover:bg-amber-50';
+
+                renderCalendar();
+            }
+        }
+
+        function changeCalendarMonth(delta) {
+            playSound('click');
+            calendarViewMonth += delta;
+            if (calendarViewMonth < 0) {
+                calendarViewMonth = 11;
+                calendarViewYear -= 1;
+            } else if (calendarViewMonth > 11) {
+                calendarViewMonth = 0;
+                calendarViewYear += 1;
+            }
+            renderCalendar();
+        }
+
+        function resetCalendarToCurrent() {
+            playSound('click');
+            const parts = appState.currentDateStr.split('-');
+            calendarViewYear = Number(parts[0]);
+            calendarViewMonth = Number(parts[1]) - 1;
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = calendarViewYear;
+            const month = calendarViewMonth; // 0-11
+            const displayMonth = month + 1;
+
+            // ラベル更新
+            document.getElementById('cal-month-label').textContent = `${year}ねん ${displayMonth}がつ`;
+            document.getElementById('cal-summary-month-title').textContent = `${displayMonth}がつの がんばり`;
+
+            // 月の最初の日と最後の日
+            const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0(日)〜6(土)
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            // 月間統計用カウンター
+            let perfectDaysCount = 0;
+            let totalMonthChores = 0;
+            let totalMonthEarned = 0;
+
+            // 月初の空白セル
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'min-h-[74px] sm:min-h-[88px] rounded-2xl bg-slate-50/50';
+                grid.appendChild(emptyCell);
+            }
+
+            // 日付セルの生成
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(displayMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const log = appState.dailyLogs ? appState.dailyLogs[dateStr] : null;
+                const isToday = (dateStr === appState.currentDateStr);
+                const dayOfWeek = new Date(year, month, day).getDay();
+
+                const choresCount = log && log.chores ? log.chores.length : 0;
+                const earned = log ? (log.earnedMinutes || 0) : 0;
+                const spent = log ? (log.spentMinutes || 0) : 0;
+
+                // 月間集計
+                if (choresCount === CHORES.length) perfectDaysCount++;
+                totalMonthChores += choresCount;
+                totalMonthEarned += earned;
+
+                // スタンプ・背景色の決定（全5項目基準）
+                let stampHtml = '<span class="text-slate-200 text-xs">・</span>';
+                let cellBg = 'bg-white border-slate-200 hover:bg-slate-50';
+
+                if (choresCount >= CHORES.length) {
+                    stampHtml = '<span class="text-xl sm:text-2xl drop-shadow-xs">👑</span>';
+                    cellBg = 'bg-gradient-to-b from-amber-50 to-amber-100/90 border-amber-300 hover:brightness-95';
+                } else if (choresCount >= 3) {
+                    stampHtml = '<span class="text-lg sm:text-xl drop-shadow-xs">🌟</span>';
+                    cellBg = 'bg-orange-50/90 border-orange-200 hover:bg-orange-100/70';
+                } else if (choresCount >= 1) {
+                    stampHtml = '<span class="text-base sm:text-lg">⭐</span>';
+                    cellBg = 'bg-emerald-50/75 border-emerald-200 hover:bg-emerald-100/60';
+                } else if (spent > 0) {
+                    stampHtml = '<span class="text-sm sm:text-base">🎮</span>';
+                    cellBg = 'bg-purple-50/60 border-purple-200 hover:bg-purple-100/60';
+                }
+
+                // 今日の日付は強調リングをつける
+                const todayRing = isToday ? 'ring-2 ring-orange-400 ring-offset-1' : '';
+
+                // 日付文字の色
+                let dayTextColor = 'text-slate-700';
+                if (dayOfWeek === 0) dayTextColor = 'text-rose-500';
+                if (dayOfWeek === 6) dayTextColor = 'text-sky-500';
+
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.onclick = () => openDayDetailModal(dateStr);
+                cell.className = `min-h-[76px] sm:min-h-[92px] rounded-2xl border-2 p-1 sm:p-1.5 flex flex-col items-center justify-between transition active:scale-95 ${cellBg} ${todayRing}`;
+
+                cell.innerHTML = `
+                    <div class="w-full flex items-center justify-between px-0.5">
+                        <span class="text-xs sm:text-sm font-extrabold ${dayTextColor}">${day}</span>
+                        ${isToday ? '<span class="text-[9px] font-extrabold bg-orange-400 text-white px-1 rounded">きょう</span>' : ''}
+                    </div>
+                    <div class="my-0.5 flex items-center justify-center h-6 sm:h-7">
+                        ${stampHtml}
+                    </div>
+                    <div class="w-full flex flex-col items-center gap-0.5 leading-none">
+                        ${earned > 0 ? `<span class="text-[9px] sm:text-[10px] font-extrabold text-emerald-700 bg-emerald-100/90 px-1 py-0.5 rounded w-full truncate">+${earned}分</span>` : ''}
+                        ${spent > 0 ? `<span class="text-[9px] sm:text-[10px] font-extrabold text-purple-700 bg-purple-100/90 px-1 py-0.5 rounded w-full truncate">-${spent}分</span>` : ''}
+                        ${earned === 0 && spent === 0 ? '<span class="h-3"></span>' : ''}
+                    </div>
+                `;
+
+                grid.appendChild(cell);
+            }
+
+            // 月間統計サマリーの反映
+            document.getElementById('cal-stat-perfect').textContent = perfectDaysCount;
+            document.getElementById('cal-stat-chores').textContent = totalMonthChores;
+            document.getElementById('cal-stat-earned').textContent = totalMonthEarned;
+        }
+
+        function openDayDetailModal(dateStr) {
+            playSound('click');
+            const log = (appState.dailyLogs && appState.dailyLogs[dateStr]) ? appState.dailyLogs[dateStr] : { chores: [], earnedMinutes: 0, spentMinutes: 0 };
+
+            document.getElementById('detail-date-title').textContent = formatDisplayDate(dateStr);
+            document.getElementById('detail-earned-mins').textContent = `+${log.earnedMinutes || 0}ふん`;
+            document.getElementById('detail-spent-mins').textContent = `-${log.spentMinutes || 0}ふん`;
+
+            const badge = document.getElementById('detail-badge');
+            const count = log.chores ? log.chores.length : 0;
+            if (count >= CHORES.length) {
+                badge.textContent = '👑 パーフェクト！';
+                badge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-400 text-white';
+            } else if (count >= 3) {
+                badge.textContent = `🌟 ${count}こ 達成！`;
+                badge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700';
+            } else if (count > 0) {
+                badge.textContent = `⭐ ${count}こ 達成！`;
+                badge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-sky-100 text-sky-700';
+            } else {
+                badge.textContent = 'おやすみ';
+                badge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+            }
+
+            const listContainer = document.getElementById('detail-chores-list');
+            listContainer.innerHTML = '';
+
+            CHORES.forEach(chore => {
+                const done = log.chores && log.chores.includes(chore.id);
+                const item = document.createElement('div');
+                item.className = done
+                    ? 'flex items-center justify-between bg-amber-50 border-2 border-amber-200 px-3 py-2 rounded-xl'
+                    : 'flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl opacity-50';
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">${chore.emoji}</span>
+                        <span class="text-sm font-extrabold text-slate-700">${chore.name}</span>
+                    </div>
+                    <span class="text-xs font-extrabold ${done ? 'text-rose-500 bg-white px-2 py-0.5 rounded-full border border-rose-200' : 'text-slate-400'}">
+                        ${done ? `できた！(+${chore.minutes}ふん)` : 'まだ'}
+                    </span>
+                `;
+                listContainer.appendChild(item);
+            });
+
+            const modal = document.getElementById('day-detail-modal');
+            const box = document.getElementById('day-detail-box');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                box.classList.remove('scale-95');
+                box.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeDayDetailModal() {
+            playSound('click');
+            const modal = document.getElementById('day-detail-modal');
+            const box = document.getElementById('day-detail-box');
+            box.classList.remove('scale-100');
+            box.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 100);
+        }
+
+        // ==========================================
+        // 9. カスタムモーダル制御
+        // ==========================================
+        function showMessageModal(emoji, title, body) {
+            document.getElementById('modal-emoji').textContent = emoji;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = body.replace(/\n/g, '<br>');
+
+            const modal = document.getElementById('message-modal');
+            const box = document.getElementById('message-modal-box');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                box.classList.remove('scale-95');
+                box.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeMessageModal() {
+            playSound('click');
+            const modal = document.getElementById('message-modal');
+            const box = document.getElementById('message-modal-box');
+            box.classList.remove('scale-100');
+            box.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 100);
+        }
+
+        // ==========================================
+        // 10. 紙吹雪（Confetti）アニメーションエンジン
+        // ==========================================
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const ctx = confettiCanvas.getContext('2d');
+        let particles = [];
+        let animationId = null;
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function fireConfetti(count = 60) {
+            const colors = ['#FBBF24', '#34D399', '#38BDF8', '#F472B6', '#A78BFA', '#FB923C'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: confettiCanvas.width * (0.2 + Math.random() * 0.6),
+                    y: confettiCanvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 16,
+                    vy: (Math.random() - 1.2) * 16,
+                    size: Math.random() * 8 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    rotationSpeed: (Math.random() - 0.5) * 12,
+                    gravity: 0.45,
+                    drag: 0.97,
+                    alpha: 1
+                });
+            }
+            if (!animationId) {
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+            particles.forEach((p, index) => {
+                p.vx *= p.drag;
+                p.vy += p.gravity;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotationSpeed;
+
+                if (p.y > confettiCanvas.height * 0.85) {
+                    p.alpha -= 0.03;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < confettiCanvas.height + 20);
+
+            if (particles.length > 0) {
+                animationId = requestAnimationFrame(animateConfetti);
+            } else {
+                animationId = null;
+                ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            }
+        }
+
+        // ==========================================
+        // 11. 初期化処理
+        // ==========================================
+        window.onload = function() {
+            loadData();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
