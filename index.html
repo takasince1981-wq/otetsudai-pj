@@ -716,13 +716,21 @@
 
         async function initCloudSync() {
             try {
-                if (typeof __firebase_config === 'undefined') {
-                    console.warn('Firebase config is not defined.');
-                    renderAll();
-                    return;
-                }
+                // ご自身のFirebaseプロジェクト設定（GitHub Pagesでも動作します）
+                const defaultFirebaseConfig = {
+                    apiKey: "AIzaSyCDjc-tkb0UHt-k9GthTuC5qMN_06x8OBo",
+                    authDomain: "otetsudai-quest-2d702.firebaseapp.com",
+                    projectId: "otetsudai-quest-2d702",
+                    storageBucket: "otetsudai-quest-2d702.firebasestorage.app",
+                    messagingSenderId: "40889670926",
+                    appId: "1:40889670926:web:fda8e620c3f9e5bba8cb5f",
+                    measurementId: "G-SW3T66H2SD"
+                };
 
-                const firebaseConfig = JSON.parse(__firebase_config);
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : defaultFirebaseConfig;
+
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
